@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+import '../models/api_service.dart';
+import '../models/khoa.dart';
+import '../models/hocphan.dart';
+
+class AddHocPhanScreen extends StatefulWidget {
+  const AddHocPhanScreen({super.key});
+
+  @override
+  State<AddHocPhanScreen> createState() => _AddHocPhanScreenState();
+}
+
+class _AddHocPhanScreenState extends State<AddHocPhanScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _maHpController = TextEditingController();
+  final _tenHpController = TextEditingController();
+  final _soTcController = TextEditingController();
+  final _soTcLtController = TextEditingController();
+  final _soTcThController = TextEditingController();
+
+  final ApiService api = ApiService();
+  List<Khoa> _khoas = [];
+  int? _selectedKhoaId;
+
+  List<HocPhan> _hocPhans = [];
+  int? _selectedTienQuyet;
+  int? _selectedSongHanh;
+  int? _selectedHocTruoc;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadKhoas();
+    _loadHocPhan();
+  }
+
+  Future<void> _loadKhoas() async {
+    final data = await api.getKhoa();
+    setState(() {
+      _khoas = data;
+      if (_khoas.isNotEmpty) _selectedKhoaId = _khoas.first.id;
+    });
+  }
+
+  Future<void> _loadHocPhan() async {
+    final data = await api.getHocPhan();
+    setState(() {
+      _hocPhans = data;
+    });
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate() || _selectedKhoaId == null) return;
+
+    final success = await api.addHocPhan({
+      "ma_hp": _maHpController.text,
+      "ten_hp": _tenHpController.text,
+      "so_tc": _soTcController.text.isEmpty ? "0" : _soTcController.text,
+      "so_tc_lt": _soTcLtController.text.isEmpty ? "0" : _soTcLtController.text,
+      "so_tc_th": _soTcThController.text.isEmpty ? "0" : _soTcThController.text,
+      "hocphan_tienquyet": _selectedTienQuyet?.toString() ?? "",
+      "hocphan_songhanh": _selectedSongHanh?.toString() ?? "",
+      "hocphan_hoctruoc": _selectedHocTruoc?.toString() ?? "",
+      "khoa_id": _selectedKhoaId.toString(),
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(success ? "Thêm học phần thành công" : "Thêm học phần thất bại"),
+      ),
+    );
+
+    if (success && mounted) Navigator.pop(context, true);
+  }
+
+  Widget _buildHocPhanDropdown(String label, int? selectedValue, Function(int?) onChanged) {
+    return DropdownButtonFormField<int?>(
+      value: selectedValue,
+      items: [
+        const DropdownMenuItem(value: null, child: Text("Không có")),
+        ..._hocPhans.map((hp) => DropdownMenuItem(
+          value: hp.id,
+          child: Text(hp.tenHp),
+        )),
+      ],
+      onChanged: onChanged,
+      decoration: InputDecoration(labelText: label),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text("Thêm học phần")),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            children: [
+              TextFormField(
+                controller: _maHpController,
+                decoration: const InputDecoration(labelText: "Mã học phần"),
+                validator: (v) => v!.isEmpty ? "Không để trống" : null,
+              ),
+              TextFormField(
+                controller: _tenHpController,
+                decoration: const InputDecoration(labelText: "Tên học phần"),
+                validator: (v) => v!.isEmpty ? "Không để trống" : null,
+              ),
+              TextFormField(
+                controller: _soTcController,
+                decoration: const InputDecoration(labelText: "Số tín chỉ"),
+                keyboardType: TextInputType.number,
+              ),
+              TextFormField(
+                controller: _soTcLtController,
+                decoration: const InputDecoration(labelText: "Số TC lý thuyết"),
+                keyboardType: TextInputType.number,
+              ),
+              TextFormField(
+                controller: _soTcThController,
+                decoration: const InputDecoration(labelText: "Số TC thực hành"),
+                keyboardType: TextInputType.number,
+              ),
+
+              const SizedBox(height: 12),
+              _buildHocPhanDropdown("Học phần tiên quyết", _selectedTienQuyet,
+                      (v) => setState(() => _selectedTienQuyet = v)),
+              const SizedBox(height: 12),
+              _buildHocPhanDropdown("Học phần song hành", _selectedSongHanh,
+                      (v) => setState(() => _selectedSongHanh = v)),
+              const SizedBox(height: 12),
+              _buildHocPhanDropdown("Học phần học trước", _selectedHocTruoc,
+                      (v) => setState(() => _selectedHocTruoc = v)),
+
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int>(
+                value: _selectedKhoaId,
+                items: _khoas.map((k) => DropdownMenuItem(
+                  value: k.id,
+                  child: Text(k.tenkhoa),
+                )).toList(),
+                onChanged: (v) => setState(() => _selectedKhoaId = v),
+                decoration: const InputDecoration(labelText: "Khoa quản lý"),
+              ),
+
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: _submit,
+                child: const Text("Thêm học phần"),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
